@@ -1,0 +1,37 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Prepare the game so it works offline
+        run: |
+          mkdir www
+          cp racing-car-game.html www/index.html
+          curl -fL -o www/three.min.js https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js
+          sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' www/index.html
+      - name: Wrap it as an Android app
+        run: |
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/android@8
+          npm install -D @capacitor/cli@8
+          npx cap init "Coast Road Racer" com.example.coastroadracer --web-dir www
+          npx cap add android
+      - name: Build
+        run: |
+          cd android
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: coast-road-racer-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
